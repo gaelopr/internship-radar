@@ -1,4 +1,4 @@
-# Security Summary
+# Security Review & Hardening Summary
 
 Internship Radar has been reviewed and hardened across the frontend, Express backend API, Firestore security rules, and package dependencies so user profiles, tracked applications, and external job links remain protected.
 
