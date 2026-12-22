@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /internships/
+Allow: /companies/
+Allow: /pricing
+Allow: /privacy
+Allow: /terms
+Disallow: /api/
+Disallow: /ws/
+
+Sitemap: /sitemap.xml

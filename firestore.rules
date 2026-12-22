@@ -1,0 +1,486 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything unless explicitly matched below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core security primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isStringList(arr, maxItems, maxItemLen) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isMapList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // Entity validation blueprints
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'plan', 'theme', 'language',
+          'onboardingCompleted', 'weeklyGoalTarget', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'plan', 'theme', 'language',
+          'onboardingCompleted', 'weeklyGoalTarget', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.email, 254) &&
+        isNonEmptyString(data.displayName, 120) &&
+        data.plan in ['free', 'plus', 'pro', 'university'] &&
+        data.theme in ['light', 'dark'] &&
+        data.language in ['es', 'en'] &&
+        data.onboardingCompleted is bool &&
+        data.weeklyGoalTarget is int && data.weeklyGoalTarget >= 1 && data.weeklyGoalTarget <= 50 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCareerDna(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'fullName', 'headline', 'residenceCountry', 'workAuthorizedCountries',
+          'education', 'experience', 'projects', 'certifications', 'skills',
+          'languages', 'interests', 'modalities', 'availability', 'targetAreas', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'headline', 'birthYear', 'residenceCountry', 'workAuthorizedCountries',
+          'contact', 'education', 'experience', 'projects', 'certifications',
+          'awards', 'publications', 'extracurriculars',
+          'skills', 'languages', 'interests', 'modalities', 'availability', 'targetAreas',
+          'importedResumes', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.fullName, 120) &&
+        isBoundedString(data.headline, 160) &&
+        (!('birthYear' in data) || (data.birthYear is int && data.birthYear >= 1950 && data.birthYear <= 2015)) &&
+        isBoundedString(data.residenceCountry, 80) &&
+        isStringList(data.workAuthorizedCountries, 25, 80) &&
+        (!('contact' in data) || data.contact is map) &&
+        isMapList(data.education, 10) &&
+        isMapList(data.experience, 15) &&
+        isMapList(data.projects, 15) &&
+        isMapList(data.certifications, 20) &&
+        (!('awards' in data) || isMapList(data.awards, 15)) &&
+        (!('publications' in data) || isMapList(data.publications, 20)) &&
+        (!('extracurriculars' in data) || isMapList(data.extracurriculars, 15)) &&
+        isStringList(data.skills, 50, 80) &&
+        isMapList(data.languages, 15) &&
+        isStringList(data.interests, 20, 80) &&
+        isStringList(data.modalities, 5, 40) &&
+        isBoundedString(data.availability, 120) &&
+        isStringList(data.targetAreas, 15, 80) &&
+        (!('importedResumes' in data) || isMapList(data.importedResumes, 15)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'opportunityId', 'title', 'company', 'source', 'sourceUrl',
+          'status', 'documentsUsed', 'copilotApproved', 'matchScore', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'opportunityId', 'title', 'company', 'source', 'sourceUrl',
+          'status', 'appliedDate', 'deadline', 'contact', 'documentsUsed',
+          'nextAction', 'notes', 'linkedCvVersionId', 'followUpDate',
+          'copilotApproved', 'matchScore', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.opportunityId, 160) &&
+        isNonEmptyString(data.title, 180) &&
+        isNonEmptyString(data.company, 120) &&
+        isBoundedString(data.source, 120) &&
+        isBoundedString(data.sourceUrl, 500) &&
+        data.sourceUrl.matches('^https?://.+') &&
+        data.status in [
+          'Saved', 'Researching', 'Preparing', 'Ready to apply',
+          'Applied', 'Assessment', 'Interview', 'Offer', 'Rejected', 'Withdrawn'
+        ] &&
+        (!('appliedDate' in data) || isBoundedString(data.appliedDate, 40)) &&
+        (!('deadline' in data) || isBoundedString(data.deadline, 40)) &&
+        (!('contact' in data) || isBoundedString(data.contact, 160)) &&
+        isStringList(data.documentsUsed, 10, 120) &&
+        (!('nextAction' in data) || isBoundedString(data.nextAction, 240)) &&
+        (!('notes' in data) || isBoundedString(data.notes, 4000)) &&
+        (!('linkedCvVersionId' in data) || isBoundedString(data.linkedCvVersionId, 128)) &&
+        (!('followUpDate' in data) || isBoundedString(data.followUpDate, 40)) &&
+        data.copilotApproved is bool &&
+        data.matchScore is number && data.matchScore >= 0 && data.matchScore <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCvVersion(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'targetRole', 'template', 'summary',
+          'highlights', 'selectedSkills', 'atsScore', 'atsNotes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'targetRole', 'template', 'summary',
+          'highlights', 'selectedSkills', 'atsScore', 'atsNotes',
+          'sectionOrder', 'hiddenSections', 'customSections', 'archived',
+          'pageSize', 'targetPages', 'fontPreset', 'marginSize', 'lineSpacing',
+          'accentColor', 'targetOpportunityId', 'targetCompany',
+          'customJobDescription', 'lastTailoredAt', 'documentSnapshot',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.name, 120) &&
+        isBoundedString(data.targetRole, 140) &&
+        data.template in [
+          'ats-classic', 'modern-editorial', 'academic-research',
+          'harvard-executive', 'silicon-tech', 'swiss-minimalist',
+          'european-europass', 'compact-one-page', 'startup-product',
+          'finance-ib', 'consulting-mbb', 'data-science-lab'
+        ] &&
+        isBoundedString(data.summary, 1500) &&
+        isStringList(data.highlights, 15, 400) &&
+        isStringList(data.selectedSkills, 40, 80) &&
+        data.atsScore is number && data.atsScore >= 0 && data.atsScore <= 100 &&
+        isStringList(data.atsNotes, 15, 300) &&
+        (!('sectionOrder' in data) || isStringList(data.sectionOrder, 15, 40)) &&
+        (!('hiddenSections' in data) || isStringList(data.hiddenSections, 15, 40)) &&
+        (!('customSections' in data) || isMapList(data.customSections, 10)) &&
+        (!('archived' in data) || data.archived is bool) &&
+        (!('pageSize' in data) || data.pageSize in ['letter', 'a4']) &&
+        (!('targetPages' in data) || (data.targetPages is int && data.targetPages in [1, 2])) &&
+        (!('fontPreset' in data) || data.fontPreset in ['sans-clean', 'serif-executive', 'mono-tech', 'editorial-mix']) &&
+        (!('marginSize' in data) || data.marginSize in ['compact', 'standard', 'spacious']) &&
+        (!('lineSpacing' in data) || data.lineSpacing in ['tight', 'balanced', 'relaxed']) &&
+        (!('accentColor' in data) || isBoundedString(data.accentColor, 32)) &&
+        (!('targetOpportunityId' in data) || isBoundedString(data.targetOpportunityId, 160)) &&
+        (!('targetCompany' in data) || isBoundedString(data.targetCompany, 120)) &&
+        (!('customJobDescription' in data) || isBoundedString(data.customJobDescription, 4000)) &&
+        (!('lastTailoredAt' in data) || isBoundedString(data.lastTailoredAt, 40)) &&
+        (!('documentSnapshot' in data) || data.documentSnapshot is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'countries', 'industries', 'companies',
+          'roleTypes', 'modalities', 'paidOnly', 'deadlineWithinDays', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'name', 'countries', 'industries', 'companies',
+          'roleTypes', 'modalities', 'paidOnly', 'deadlineWithinDays', 'active', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.name, 120) &&
+        isStringList(data.countries, 15, 80) &&
+        isStringList(data.industries, 15, 80) &&
+        isStringList(data.companies, 15, 100) &&
+        isStringList(data.roleTypes, 10, 60) &&
+        isStringList(data.modalities, 5, 40) &&
+        data.paidOnly is bool &&
+        data.deadlineWithinDays is int && data.deadlineWithinDays >= 1 && data.deadlineWithinDays <= 365 &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSkillPlan(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'targetRole', 'missingSkills', 'recommendedProjects',
+          'recommendedCertifications', 'tasks', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'targetRole', 'opportunityId', 'missingSkills', 'recommendedProjects',
+          'recommendedCertifications', 'tasks', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.targetRole, 140) &&
+        (!('opportunityId' in data) || isBoundedString(data.opportunityId, 160)) &&
+        isStringList(data.missingSkills, 25, 80) &&
+        isStringList(data.recommendedProjects, 10, 240) &&
+        isStringList(data.recommendedCertifications, 10, 160) &&
+        isMapList(data.tasks, 30) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInterviewSession(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'roleTitle', 'company', 'category', 'question',
+          'userAnswer', 'feedbackSummary', 'strengths', 'improvements', 'score', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'roleTitle', 'company', 'category', 'question',
+          'userAnswer', 'feedbackSummary', 'strengths', 'improvements', 'score',
+          'mode', 'format', 'durationSeconds', 'competencyScores', 'weaknesses',
+          'answerCitations', 'recommendedExercises', 'readinessLevel',
+          'transcript', 'assessmentDomain', 'createdAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        isNonEmptyString(data.roleTitle, 160) &&
+        isBoundedString(data.company, 120) &&
+        data.category in ['technical', 'behavioral', 'mixed'] &&
+        isNonEmptyString(data.question, 1000) &&
+        isNonEmptyString(data.userAnswer, 5000) &&
+        isBoundedString(data.feedbackSummary, 2000) &&
+        isStringList(data.strengths, 10, 240) &&
+        isStringList(data.improvements, 10, 240) &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        (!('mode' in data) || data.mode in ['live-voice', 'turn-voice', 'text', 'assessment']) &&
+        (!('format' in data) || isBoundedString(data.format, 40)) &&
+        (!('durationSeconds' in data) || (data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 14400)) &&
+        (!('competencyScores' in data) || isMapList(data.competencyScores, 12)) &&
+        (!('weaknesses' in data) || isStringList(data.weaknesses, 12, 300)) &&
+        (!('answerCitations' in data) || isMapList(data.answerCitations, 12)) &&
+        (!('recommendedExercises' in data) || isStringList(data.recommendedExercises, 12, 300)) &&
+        (!('readinessLevel' in data) || data.readinessLevel in ['high', 'moderate', 'developing']) &&
+        (!('transcript' in data) || isMapList(data.transcript, 40)) &&
+        (!('assessmentDomain' in data) || isBoundedString(data.assessmentDomain, 40)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotificationPrefs(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'digestEnabled', 'digestFrequency', 'deadlineReminderHours',
+          'watchedCompanyAlerts', 'analyticsConsent', 'pushEnabled', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'digestEnabled', 'digestFrequency', 'deadlineReminderHours',
+          'watchedCompanyAlerts', 'analyticsConsent', 'pushEnabled', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.digestEnabled is bool &&
+        data.digestFrequency in ['daily', 'weekly', 'off'] &&
+        data.deadlineReminderHours is int && data.deadlineReminderHours >= 6 && data.deadlineReminderHours <= 168 &&
+        data.watchedCompanyAlerts is bool &&
+        data.analyticsConsent is bool &&
+        data.pushEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityReport(data) {
+      return data.keys().hasAll([
+          'company', 'roleTitle', 'country', 'cycle', 'compensationMonthlyUsd',
+          'currency', 'difficulty', 'outcome', 'responseTimeDays', 'interviewStages',
+          'oaTopics', 'notes', 'visibility', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'company', 'roleTitle', 'country', 'cycle', 'compensationMonthlyUsd',
+          'currency', 'difficulty', 'outcome', 'responseTimeDays', 'interviewStages',
+          'oaTopics', 'notes', 'visibility', 'createdAt'
+        ]) &&
+        isNonEmptyString(data.company, 120) &&
+        isNonEmptyString(data.roleTitle, 160) &&
+        isNonEmptyString(data.country, 80) &&
+        isNonEmptyString(data.cycle, 24) &&
+        data.compensationMonthlyUsd is number && data.compensationMonthlyUsd >= 0 && data.compensationMonthlyUsd <= 35000 &&
+        isNonEmptyString(data.currency, 8) &&
+        data.difficulty in ['easy', 'medium', 'hard'] &&
+        data.outcome in ['offer', 'rejected', 'pending', 'interviewing'] &&
+        data.responseTimeDays is int && data.responseTimeDays >= 0 && data.responseTimeDays <= 365 &&
+        data.interviewStages is int && data.interviewStages >= 1 && data.interviewStages <= 12 &&
+        isStringList(data.oaTopics, 10, 48) &&
+        isBoundedString(data.notes, 800) &&
+        data.visibility == 'public' &&
+        data.createdAt is timestamp;
+    }
+
+    // Owner-isolated user root & subcollections
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().plan == 'free' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      // Plan tier is strictly server-managed (billing webhooks / admin SDK only); clients cannot self-upgrade.
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().plan == existing().plan &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'language', 'onboardingCompleted', 'weeklyGoalTarget', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /careerDna/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId) &&
+          isValidCareerDna(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId) &&
+          isValidCareerDna(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'headline', 'birthYear', 'residenceCountry', 'workAuthorizedCountries',
+            'contact', 'education', 'experience', 'projects', 'certifications',
+            'awards', 'publications', 'extracurriculars',
+            'skills', 'languages', 'interests', 'modalities', 'availability', 'targetAreas',
+            'importedResumes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+      }
+
+      match /applications/{applicationId} {
+        allow get: if isValidId(userId) && isValidId(applicationId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(applicationId) && isOwner(userId) &&
+          isValidApplication(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(applicationId) && isOwner(userId) &&
+          isValidApplication(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().opportunityId == existing().opportunityId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'appliedDate', 'nextAction', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['documentsUsed', 'copilotApproved', 'matchScore', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'appliedDate', 'deadline', 'contact', 'documentsUsed', 'nextAction', 'notes', 'linkedCvVersionId', 'followUpDate', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(applicationId) && isOwner(userId);
+      }
+
+      match /cvVersions/{cvId} {
+        allow get: if isValidId(userId) && isValidId(cvId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(cvId) && isOwner(userId) &&
+          isValidCvVersion(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(cvId) && isOwner(userId) &&
+          isValidCvVersion(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'targetRole', 'template', 'summary', 'highlights',
+            'selectedSkills', 'atsScore', 'atsNotes',
+            'sectionOrder', 'hiddenSections', 'customSections', 'archived',
+            'pageSize', 'targetPages', 'fontPreset', 'marginSize', 'lineSpacing',
+            'accentColor', 'targetOpportunityId', 'targetCompany',
+            'customJobDescription', 'lastTailoredAt', 'documentSnapshot',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(cvId) && isOwner(userId);
+      }
+
+      match /alerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(alertId) && isOwner(userId) &&
+          isValidAlert(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(alertId) && isOwner(userId) &&
+          isValidAlert(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'countries', 'industries', 'companies', 'roleTypes',
+            'modalities', 'paidOnly', 'deadlineWithinDays', 'active', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(alertId) && isOwner(userId);
+      }
+
+      match /skillPlans/{planId} {
+        allow get: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(planId) && isOwner(userId) &&
+          isValidSkillPlan(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(planId) && isOwner(userId) &&
+          isValidSkillPlan(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'tasks', 'missingSkills', 'recommendedProjects', 'recommendedCertifications', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(planId) && isOwner(userId);
+      }
+
+      match /interviewSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) &&
+          isValidInterviewSession(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.uid == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(prefId) && prefId == 'notifications' && isOwner(userId) &&
+          isValidNotificationPrefs(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(prefId) && prefId == 'notifications' && isOwner(userId) &&
+          isValidNotificationPrefs(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'digestEnabled', 'digestFrequency', 'deadlineReminderHours',
+            'watchedCompanyAlerts', 'analyticsConsent', 'pushEnabled', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(prefId) && isOwner(userId);
+      }
+    }
+
+    // Anonymized community compensation & interview reports (zero PII stored)
+    match /communityReports/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && existing().visibility == 'public';
+      allow list: if isVerifiedUser() && resource.data.visibility == 'public';
+      allow create: if isValidId(reportId) && isVerifiedUser() &&
+        isValidCommunityReport(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

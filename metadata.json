@@ -1,0 +1,6 @@
+{
+  "name": "Internship Radar",
+  "description": "Global career operations platform for discovering opportunities, verifying eligibility, building tailored CVs, preparing applications, and tracking your entire pipeline.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

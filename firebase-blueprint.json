@@ -1,0 +1,274 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account, subscription tier, and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "plan": { "type": "string", "enum": ["free", "plus", "pro", "university"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "language": { "type": "string", "enum": ["es", "en"] },
+        "onboardingCompleted": { "type": "boolean" },
+        "weeklyGoalTarget": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "plan", "theme", "language", "onboardingCompleted", "weeklyGoalTarget", "createdAt", "updatedAt"]
+    },
+    "CareerDna": {
+      "title": "CareerDna",
+      "description": "Structured professional profile used by the Eligibility Engine, Match scoring, CV Builder, and Copilot.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "headline": { "type": "string", "maxLength": 160 },
+        "birthYear": { "type": "number" },
+        "residenceCountry": { "type": "string", "maxLength": 80 },
+        "workAuthorizedCountries": { "type": "array", "description": "Up to 25 authorized country names or codes." },
+        "contact": { "type": "object", "description": "Master profile contact info and professional links." },
+        "education": { "type": "array", "description": "Up to 10 structured education records." },
+        "experience": { "type": "array", "description": "Up to 15 structured experience records." },
+        "projects": { "type": "array", "description": "Up to 15 structured project records." },
+        "certifications": { "type": "array", "description": "Up to 20 structured certification records." },
+        "awards": { "type": "array", "description": "Up to 15 structured awards or honors." },
+        "publications": { "type": "array", "description": "Up to 20 structured academic or technical publications." },
+        "extracurriculars": { "type": "array", "description": "Up to 15 structured leadership or extracurricular entries." },
+        "skills": { "type": "array", "description": "Up to 50 skill strings." },
+        "languages": { "type": "array", "description": "Up to 15 language proficiency records." },
+        "interests": { "type": "array", "description": "Up to 20 interest strings." },
+        "modalities": { "type": "array", "description": "Up to 5 preferred work modalities." },
+        "availability": { "type": "string", "maxLength": 120 },
+        "targetAreas": { "type": "array", "description": "Up to 15 target career areas." },
+        "importedResumes": { "type": "array", "description": "Up to 15 imported resume audit records." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "headline", "residenceCountry", "workAuthorizedCountries", "education", "experience", "projects", "certifications", "skills", "languages", "interests", "modalities", "availability", "targetAreas", "updatedAt"]
+    },
+    "TrackedApplication": {
+      "title": "TrackedApplication",
+      "description": "Kanban application pipeline record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "opportunityId": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "company": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "source": { "type": "string", "maxLength": 120 },
+        "sourceUrl": { "type": "string", "maxLength": 500, "pattern": "^https?://.+" },
+        "status": {
+          "type": "string",
+          "enum": ["Saved", "Researching", "Preparing", "Ready to apply", "Applied", "Assessment", "Interview", "Offer", "Rejected", "Withdrawn"]
+        },
+        "appliedDate": { "type": "string", "maxLength": 40 },
+        "deadline": { "type": "string", "maxLength": 40 },
+        "contact": { "type": "string", "maxLength": 160 },
+        "documentsUsed": { "type": "array", "description": "Up to 10 document labels." },
+        "nextAction": { "type": "string", "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 4000 },
+        "linkedCvVersionId": { "type": "string", "maxLength": 128 },
+        "followUpDate": { "type": "string", "maxLength": 40 },
+        "copilotApproved": { "type": "boolean" },
+        "matchScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "opportunityId", "title", "company", "source", "sourceUrl", "status", "documentsUsed", "copilotApproved", "matchScore", "createdAt", "updatedAt"]
+    },
+    "CvVersion": {
+      "title": "CvVersion",
+      "description": "Versioned CV tailored for a target role without fabricated history.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetRole": { "type": "string", "maxLength": 140 },
+        "template": {
+          "type": "string",
+          "enum": [
+            "ats-classic",
+            "modern-editorial",
+            "academic-research",
+            "harvard-executive",
+            "silicon-tech",
+            "swiss-minimalist",
+            "european-europass",
+            "compact-one-page",
+            "startup-product",
+            "finance-ib",
+            "consulting-mbb",
+            "data-science-lab"
+          ]
+        },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "highlights": { "type": "array", "description": "Up to 15 tailored bullet highlights grounded in Career DNA." },
+        "selectedSkills": { "type": "array", "description": "Up to 40 skill strings." },
+        "atsScore": { "type": "number" },
+        "atsNotes": { "type": "array", "description": "Up to 15 ATS recommendations." },
+        "sectionOrder": { "type": "array", "description": "Up to 15 CV section ordering keys." },
+        "hiddenSections": { "type": "array", "description": "Up to 15 hidden CV section keys." },
+        "customSections": { "type": "array", "description": "Up to 10 custom CV sections." },
+        "archived": { "type": "boolean" },
+        "pageSize": { "type": "string", "enum": ["letter", "a4"] },
+        "targetPages": { "type": "number" },
+        "fontPreset": { "type": "string", "enum": ["sans-clean", "serif-executive", "mono-tech", "editorial-mix"] },
+        "marginSize": { "type": "string", "enum": ["compact", "standard", "spacious"] },
+        "lineSpacing": { "type": "string", "enum": ["tight", "balanced", "relaxed"] },
+        "accentColor": { "type": "string", "maxLength": 32 },
+        "targetOpportunityId": { "type": "string", "maxLength": 160 },
+        "targetCompany": { "type": "string", "maxLength": 120 },
+        "customJobDescription": { "type": "string", "maxLength": 4000 },
+        "lastTailoredAt": { "type": "string", "maxLength": 40 },
+        "documentSnapshot": { "type": "object", "description": "Optional snapshot of contact/education/project fields for this CV version." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "targetRole", "template", "summary", "highlights", "selectedSkills", "atsScore", "atsNotes", "createdAt", "updatedAt"]
+    },
+    "OpportunityAlert": {
+      "title": "OpportunityAlert",
+      "description": "User-configured alert criteria for matching opportunities.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "countries": { "type": "array", "description": "Up to 15 countries." },
+        "industries": { "type": "array", "description": "Up to 15 industries." },
+        "companies": { "type": "array", "description": "Up to 15 target companies." },
+        "roleTypes": { "type": "array", "description": "Up to 10 role categories." },
+        "modalities": { "type": "array", "description": "Up to 5 modalities." },
+        "paidOnly": { "type": "boolean" },
+        "deadlineWithinDays": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "countries", "industries", "companies", "roleTypes", "modalities", "paidOnly", "deadlineWithinDays", "active", "createdAt", "updatedAt"]
+    },
+    "SkillLearningPlan": {
+      "title": "SkillLearningPlan",
+      "description": "Skill gap action plan derived from target opportunities.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetRole": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "opportunityId": { "type": "string", "maxLength": 160 },
+        "missingSkills": { "type": "array", "description": "Up to 25 missing skill strings." },
+        "recommendedProjects": { "type": "array", "description": "Up to 10 project ideas." },
+        "recommendedCertifications": { "type": "array", "description": "Up to 10 certifications." },
+        "tasks": { "type": "array", "description": "Up to 30 learning tasks with completion status." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "targetRole", "missingSkills", "recommendedProjects", "recommendedCertifications", "tasks", "createdAt", "updatedAt"]
+    },
+    "InterviewPracticeSession": {
+      "title": "InterviewPracticeSession",
+      "description": "Saved interview simulation turn and structured feedback.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roleTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["technical", "behavioral", "mixed"] },
+        "question": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "userAnswer": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "feedbackSummary": { "type": "string", "maxLength": 2000 },
+        "strengths": { "type": "array", "description": "Up to 10 strength bullets." },
+        "improvements": { "type": "array", "description": "Up to 10 improvement bullets." },
+        "score": { "type": "number" },
+        "mode": { "type": "string", "enum": ["live-voice", "turn-voice", "text", "assessment"] },
+        "format": { "type": "string", "maxLength": 40 },
+        "durationSeconds": { "type": "number" },
+        "competencyScores": { "type": "array", "description": "Up to 12 competency score items." },
+        "weaknesses": { "type": "array", "description": "Up to 12 weakness bullets." },
+        "answerCitations": { "type": "array", "description": "Up to 12 quote citations with feedback." },
+        "recommendedExercises": { "type": "array", "description": "Up to 12 recommended practice exercises." },
+        "readinessLevel": { "type": "string", "enum": ["high", "moderate", "developing"] },
+        "transcript": { "type": "array", "description": "Up to 40 conversation transcript turns." },
+        "assessmentDomain": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "roleTitle", "company", "category", "question", "userAnswer", "feedbackSummary", "strengths", "improvements", "score", "createdAt"]
+    },
+    "NotificationPreferences": {
+      "title": "NotificationPreferences",
+      "description": "Owner-isolated email digest, deadline reminder, and analytics consent preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "digestEnabled": { "type": "boolean" },
+        "digestFrequency": { "type": "string", "enum": ["daily", "weekly", "off"] },
+        "deadlineReminderHours": { "type": "number" },
+        "watchedCompanyAlerts": { "type": "boolean" },
+        "analyticsConsent": { "type": "boolean" },
+        "pushEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "digestEnabled", "digestFrequency", "deadlineReminderHours", "watchedCompanyAlerts", "analyticsConsent", "pushEnabled", "updatedAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "Anonymized community-contributed internship compensation and interview process report (no email or personal identifiers).",
+      "type": "object",
+      "properties": {
+        "company": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "roleTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "cycle": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "compensationMonthlyUsd": { "type": "number" },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 8 },
+        "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+        "outcome": { "type": "string", "enum": ["offer", "rejected", "pending", "interviewing"] },
+        "responseTimeDays": { "type": "number" },
+        "interviewStages": { "type": "number" },
+        "oaTopics": { "type": "array", "description": "Up to 10 short topic tags." },
+        "notes": { "type": "string", "maxLength": 800 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["company", "roleTitle", "country", "cycle", "compensationMonthlyUsd", "currency", "difficulty", "outcome", "responseTimeDays", "interviewStages", "oaTopics", "notes", "visibility", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account metadata, plan tier (server-managed), and UI preferences."
+    },
+    "/users/{userId}/careerDna/{docId}": {
+      "schema": { "$ref": "#/entities/CareerDna" },
+      "description": "User Career DNA structured profile (canonical docId: profile)."
+    },
+    "/users/{userId}/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/TrackedApplication" },
+      "description": "User application pipeline Kanban cards."
+    },
+    "/users/{userId}/cvVersions/{cvId}": {
+      "schema": { "$ref": "#/entities/CvVersion" },
+      "description": "User CV versions and ATS analysis history."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/OpportunityAlert" },
+      "description": "User opportunity alert subscriptions."
+    },
+    "/users/{userId}/skillPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SkillLearningPlan" },
+      "description": "User skill gap learning plans."
+    },
+    "/users/{userId}/interviewSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/InterviewPracticeSession" },
+      "description": "User interview practice history and structured feedback."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/NotificationPreferences" },
+      "description": "Owner-isolated notification, email digest, and privacy consent settings (canonical docId: notifications)."
+    },
+    "/communityReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CommunityReport" },
+      "description": "Public anonymized compensation, OA, and interview reports contributed by verified users."
+    }
+  }
+}
